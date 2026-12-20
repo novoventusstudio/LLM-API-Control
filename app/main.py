@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import logging
 import time
@@ -34,6 +35,15 @@ from app.server_config import (
 LOGGER = logging.getLogger(__name__)
 
 
+def _is_loopback(host: str | None) -> bool:
+    if not host:
+        return False
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return host.lower() in ("localhost", "localhost.localdomain")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     ensure_server_config_file()
@@ -48,6 +58,20 @@ app = FastAPI(
 )
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
+@app.middleware("http")
+async def enforce_console_localhost(request: Request, call_next):
+    """Restrict console routes (/, /static/*) to loopback access only."""
+    path = request.url.path
+    if path == "/" or path.startswith("/static/"):
+        client_host = request.client.host if request.client else None
+        if not _is_loopback(client_host):
+            return JSONResponse(
+                status_code=403,
+                content={"detail": "Console access restricted to localhost"},
+            )
+    return await call_next(request)
 
 
 @app.exception_handler(RequestValidationError)
