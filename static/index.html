@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM Gateway Control Console</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #0f172a; color: #e2e8f0; line-height: 1.5; }
+  .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid #334155; }
+  h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+  .tag { font-size: 0.75rem; padding: 2px 8px; border-radius: 4px; background: #1e293b; color: #94a3b8; border: 1px solid #334155; margin-left: auto; }
+  .tag.ok { color: #4ade80; border-color: #22c55e; }
+  .tag.err { color: #f87171; border-color: #ef4444; }
+
+  .tabs { display: flex; gap: 0; border-bottom: 1px solid #334155; margin-bottom: 24px; }
+  .tab { padding: 10px 18px; background: transparent; color: #94a3b8; border: none; border-bottom: 2px solid transparent; cursor: pointer; font-size: 0.875rem; font-weight: 600; }
+  .tab:hover { color: #cbd5e1; }
+  .tab.active { color: #3b82f6; border-bottom-color: #3b82f6; background: #1e293b; }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+  .card h2 { font-size: 1rem; margin-bottom: 16px; color: #f8fafc; display: flex; align-items: center; gap: 8px; }
+  .card h2 .dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+  th { text-align: left; color: #94a3b8; padding: 8px 10px; border-bottom: 1px solid #334155; font-weight: 600; }
+  td { padding: 10px; border-bottom: 1px solid #334155; color: #cbd5e1; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover { background: #24384d; }
+
+  .badge { display: inline-block; font-size: 0.7rem; padding: 1px 6px; border-radius: 999px; background: #334155; color: #94a3b8; margin-right: 4px; }
+  .badge.priority { background: #1e3a5f; color: #93c5fd; }
+  .btn { background: #3b82f6; color: #fff; border: none; border-radius: 6px; padding: 8px 16px; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+  .btn:hover { background: #2563eb; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn.secondary { background: #1e293b; border-color: #334155; color: #cbd5e1; }
+  .btn.secondary:hover { background: #334155; }
+  .btn.danger { background: #7f1d1d; border-color: #991b1b; }
+  .btn.danger:hover { background: #991b1b; }
+  .btn.sm { padding: 4px 10px; font-size: 0.75rem; }
+  .actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .form { display: grid; gap: 12px; }
+  .form-row { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  @media (min-width: 640px) { .form-row { grid-template-columns: repeat(4, 1fr); } }
+  label { font-size: 0.75rem; color: #94a3b8; display: flex; flex-direction: column; gap: 4px; }
+  input, select, textarea { background: #0f172a; border: 1px solid #334155; color: #e2e8f0; border-radius: 6px; padding: 8px 10px; font-size: 0.875rem; width: 100%; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: #3b82f6; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; background: #334155; border: 1px solid #475569; border-radius: 4px; padding: 2px 6px; font-size: 0.75rem; margin: 2px 2px 2px 0; }
+  .chip button { background: transparent; border: none; color: #94a3b8; cursor: pointer; padding: 0 2px; line-height: 1; }
+  .chip button:hover { color: #f87171; }
+
+  /* Drag and drop */
+  .priority-matrix { display: grid; gap: 16px; overflow: hidden; }
+  @media (min-width: 768px) { .priority-matrix { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
+  .model-group { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 12px; overflow: hidden; }
+  .model-group h3 { font-size: 0.85rem; color: #94a3b8; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid #334155; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sortable-list { list-style: none; padding: 0; margin: 0; min-width: 0; }
+  .sortable-item { background: #0f172a; border: 2px solid #334155; border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; cursor: grab; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; flex-wrap: nowrap; }
+  .sortable-item:hover { border-color: #3b82f6; background: #162536; }
+  .sortable-item.dragging { opacity: 0.5; border-color: #3b82f6; }
+  .sortable-item .handle { cursor: grab; color: #64748b; font-size: 1.1rem; user-select: none; flex-shrink: 0; white-space: nowrap; }
+  .sortable-item .id { font-size: 0.75rem; color: #93c5fd; font-weight: 700; flex-shrink: 0; white-space: nowrap; }
+  .sortable-item > div { min-width: 0; flex: 1 1 auto; }
+  .sortable-item .base_url { min-width: 0; flex: 1; font-size: 0.75rem; color: #cbd5e1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sortable-item .masked { font-size: 0.7rem; color: #94a3b8; flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+  .sortable-item .rank { font-size: 0.65rem; color: #64748b; background: #334155; padding: 1px 6px; border-radius: 4px; flex-shrink: 0; white-space: nowrap; }
+
+  .form-hint { font-size: 0.7rem; color: #64748b; margin-top: 4px; }
+
+  #output { background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 12px; font-size: 0.8rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #a5f3fc; white-space: pre-wrap; margin-top: 12px; max-height: 400px; overflow: auto; display: none; }
+  .status { font-size: 0.75rem; color: #94a3b8; margin-top: 6px; }
+  .status.ok { color: #4ade80; }
+  .status.err { color: #f87171; }
+  .small { font-size: 0.75rem; color: #94a3b8; }
+
+  /* Toast */
+  #toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 50; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+  .toast { pointer-events: auto; background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 10px 14px; color: #e2e8f0; font-size: 0.85rem; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.3); animation: slideIn 0.2s ease-out; }
+  .toast.ok { border-left: 3px solid #22c55e; }
+  .toast.err { border-left: 3px solid #ef4444; }
+  @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>LLM Gateway Control Console</h1>
+    <span class="tag" id="server-status">connecting&hellip;</span>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="providers" onclick="switchTab('providers')">Providers</button>
+    <button class="tab" data-tab="priorities" onclick="switchTab('priorities')">Priorities</button>
+    <button class="tab" data-tab="playground" onclick="switchTab('playground')">Playground</button>
+  </div>
+
+  <!-- Providers Panel -->
+  <div id="panel-providers" class="panel active">
+    <div class="card">
+      <h2><span class="dot"></span> Provider CRUD</h2>
+      <div class="form">
+        <div class="form-row">
+          <label><span>Id</span><input type="number" id="p-id" placeholder="auto-assign" min="1"></label>
+          <label><span>Name</span><input type="text" id="p-name" placeholder="e.g. gemini-primary"></label>
+          <label><span>API Key</span><input type="text" id="p-api_key" placeholder="sk-..."></label>
+          <label><span>Base URL</span><input type="url" id="p-base_url" placeholder="https://api.example.com/v1"></label>
+        </div>
+        <div class="form-row" style="grid-column: 1 / -1;">
+          <label><span>Models (comma-separated)</span><input type="text" id="p-models" placeholder="gemini-3.1-flash-lite, deepseek-4.1-flash"></label>
+        </div>
+        <div class="actions">
+          <button class="btn" id="p-add-btn">Add Provider</button>
+          <button class="btn secondary" id="p-clear-btn">Clear</button>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Id</th><th>Name</th><th>API Key</th><th>Base URL</th><th>Models</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="providers-body"></tbody>
+      </table>
+      <p class="small" id="providers-hint">Loading provider list&hellip;</p>
+    </div>
+  </div>
+
+  <!-- Priorities Panel -->
+  <div id="panel-priorities" class="panel">
+    <div class="card">
+      <h2><span class="dot"></span> Per-Model Priority Order</h2>
+      <p class="small form-hint">Drag items to reorder each model's provider priority independently. Click Save to persist.</p>
+      <div class="priority-matrix" id="priority-matrix"></div>
+    </div>
+  </div>
+
+  <!-- Playground Panel -->
+  <div id="panel-playground" class="panel">
+    <div class="card">
+      <h2><span class="dot"></span> Quick Test</h2>
+      <div class="form">
+        <div class="form-row">
+          <label><span>Model</span><select id="model-select"></select></label>
+          <label><span>Temperature</span><input type="number" id="temperature" value="0.7" step="0.1" min="0" max="2"></label>
+          <label><span>Max tokens</span><input type="number" id="max_tokens" value="256" step="1"></label>
+        </div>
+        <div class="form-row" style="grid-column: 1 / -1;">
+          <label><span>Message</span><textarea id="prompt" rows="3" placeholder="Say hello&hellip;"></textarea></label>
+        </div>
+        <div class="actions">
+          <button class="btn" id="send-btn">Send</button>
+          <button class="btn secondary" id="reload-btn">Reload Config</button>
+        </div>
+      </div>
+      <div id="output"></div>
+      <div id="provider-badge" class="status"></div>
+    </div>
+  </div>
+
+  <p class="small" style="margin-top: 16px;">Endpoints: GET /v1/models &bull; POST /v1/chat/completions &bull; GET /health &bull; GET/PUT/POST/DELETE /api/*</p>
+</div>
+
+<div id="toast-container"></div>
+
+<script>
+const API = location.origin;
+const $ = (id) => document.getElementById(id);
+
+let currentProviders = [];
+let currentPriorities = {}; // model -> [provider_id]
+let activeUpdateHandler = null;
+
+async function fetchJson(path, opts = {}) {
+  let url = `${API}${path}`;
+  if (opts.method !== "POST" && opts.method !== "PUT" && opts.method !== "DELETE") {
+    const sep = url.includes("?") ? "&" : "?";
+    url += `${sep}_t=${Date.now()}`;
+  }
+  const res = await fetch(url, {
+    cache: "no-store",
+    headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
+    ...opts,
+  });
+  let body;
+  try { body = await res.json(); } catch { body = await res.text(); }
+  if (!res.ok) throw new Error(typeof body === 'string' ? body : (body.detail || body.error || res.statusText));
+  return body;
+}
+
+function toast(msg, type = 'ok') {
+  try {
+    const toastEl = document.createElement('div');
+    toastEl.className = `toast ${type}`;
+    toastEl.textContent = msg;
+    let container = $('#toast-container');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'toast-container';
+      if (document.body) document.body.appendChild(container);
+    }
+    container.appendChild(toastEl);
+    setTimeout(() => toastEl.remove(), 3000);
+  } catch (e) {
+    // Never let a toast failure abort the calling flow
+    console && console.log && console.log('[toast]', msg);
+  }
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === `panel-${tab}`));
+  if (tab === 'providers') { loadProviders(); }
+  else if (tab === 'priorities') { loadPriorities(); }
+  else if (tab === 'playground') { loadModels(); }
+}
+
+async function loadOverview() {
+  try {
+    const [providers, models] = await Promise.all([
+      fetchJson("/api/providers"),
+      fetchJson("/v1/models"),
+    ]);
+    $("server-status").textContent = "online";
+    $("server-status").className = "tag ok";
+    renderProvidersTable(providers.providers);
+    renderModelSelect(models.data);
+    $("providers-hint").textContent = `${providers.providers.length} provider(s) configured`;
+  } catch (e) {
+    $("server-status").textContent = "offline";
+    $("server-status").className = "tag err";
+    $("providers-hint").textContent = "Failed to load: " + e.message;
+  }
+}
+
+async function loadProviders() {
+  try {
+    const data = await fetchJson("/api/config");
+    currentProviders = data.providers.map(p => p);
+    renderProvidersTable(currentProviders);
+    renderModelSelectFromProviders(currentProviders);
+    $("providers-hint").textContent = `${currentProviders.length} provider(s) configured`;
+  } catch (e) {
+    toast("Failed to load providers: " + e.message, 'err');
+  }
+}
+
+function renderProvidersTable(providers) {
+    const tbody = $("providers-body");
+    tbody.innerHTML = "";
+    for (const p of providers) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><span class="badge priority">#${p.id}</span></td>
+        <td>${p.name || '-'}</td>
+        <td><span class="key-cell" id="key-${p.id}">${p.api_key}</span></td>
+        <td>${p.base_url}</td>
+        <td>${p.models.map(m => `<span class="badge">${m}</span>`).join(" ") || '-'}</td>
+        <td>
+          <button class="btn sm secondary" onclick="editProvider(${p.id})">edit</button>
+          <button class="btn sm danger" onclick="deleteProvider(${p.id})">delete</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    }
+}
+
+
+// ---------- Provider CRUD ----------
+
+function renderModelSelect(models) {
+  const sel = $("model-select");
+  sel.innerHTML = "";
+  for (const m of models) {
+    const o = document.createElement("option");
+    const val = typeof m === "object" && m !== null ? m.id : m;
+    o.value = val;
+    o.textContent = val;
+    sel.appendChild(o);
+  }
+}
+
+function renderModelSelectFromProviders(providers) {
+  const models = [...new Set(providers.flatMap(p => p.models))].sort();
+  renderModelSelect(models);
+}
+
+// ---------- Provider CRUD ----------
+
+let addProviderHandler = async () => {
+  const idRaw = $("p-id").value.trim();
+  const id = idRaw ? parseInt(idRaw, 10) : null;
+  const name = $("p-name").value.trim() || undefined;
+  const api_key = $("p-api_key").value.trim();
+  const base_url = $("p-base_url").value.trim();
+  const models = $("p-models").value.split(",").map(s => s.trim()).filter(Boolean);
+  if (!api_key || !base_url || models.length === 0) {
+    toast("API Key, Base URL, and at least one Model are required", 'err');
+    return;
+  }
+  try {
+    const body = { name, api_key, base_url, models };
+    if (id) body.id = id;
+    await fetchJson("/api/providers", { method: "POST", body: JSON.stringify(body) });
+    toast("Provider added");
+    clearProviderForm();
+    await refreshConsoleState();
+  } catch (e) { toast("Add failed: " + e.message, 'err'); }
+};
+$("p-add-btn").addEventListener("click", addProviderHandler);
+
+$("p-clear-btn").addEventListener("click", clearProviderForm);
+function clearProviderForm() {
+  $("p-id").value = "";
+  $("p-name").value = "";
+  $("p-api_key").value = "";
+  $("p-base_url").value = "";
+  $("p-models").value = "";
+  $("p-add-btn").textContent = "Add Provider";
+  if (activeUpdateHandler) {
+    $("p-add-btn").removeEventListener("click", activeUpdateHandler);
+    activeUpdateHandler = null;
+  }
+  $("p-add-btn").removeEventListener("click", addProviderHandler);
+  $("p-add-btn").addEventListener("click", addProviderHandler);
+}
+
+async function editProvider(id) {
+  const p = currentProviders.find(x => x.id === id);
+  if (!p) return;
+  $("p-id").value = p.id;
+  $("p-name").value = p.name || "";
+  $("p-api_key").value = "";
+  $("p-base_url").value = p.base_url;
+  $("p-models").value = p.models.join(", ");
+  $("p-add-btn").textContent = "Update Provider";
+
+  // Clean up any previous handlers before installing a new update handler
+  $("p-add-btn").removeEventListener("click", addProviderHandler);
+  if (activeUpdateHandler) {
+    $("p-add-btn").removeEventListener("click", activeUpdateHandler);
+  }
+
+  activeUpdateHandler = async () => {
+    const name = $("p-name").value.trim() || undefined;
+    const api_key = $("p-api_key").value.trim();
+    const base_url = $("p-base_url").value.trim();
+    const models = $("p-models").value.split(",").map(s => s.trim()).filter(Boolean);
+    if (!base_url || models.length === 0) {
+      toast("Base URL and at least one Model are required", 'err');
+      return;
+    }
+    try {
+      const body = {};
+      if (name !== undefined) body.name = name;
+      if (api_key) body.api_key = api_key;
+      if (base_url) body.base_url = base_url;
+      if (models.length > 0) body.models = models;
+      await fetchJson(`/api/providers/${id}`, { method: "PUT", body: JSON.stringify(body) });
+      toast("Provider updated");
+      clearProviderForm();
+      await refreshConsoleState();
+    } catch (e) { toast("Update failed: " + e.message, 'err'); };
+  };
+  $("p-add-btn").addEventListener("click", activeUpdateHandler);
+}
+
+async function deleteProvider(id) {
+  if (!confirm(`Delete provider #${id}?`)) return;
+  try {
+    await fetchJson(`/api/providers/${id}`, { method: "DELETE" });
+    toast("Provider deleted");
+    await refreshConsoleState();
+  } catch (e) { toast("Delete failed: " + e.message, 'err'); }
+}
+
+// ---------- Priorities ----------
+async function loadPriorities() {
+  try {
+    const data = await fetchJson("/api/config");
+    currentProviders = data.providers;
+    currentPriorities = data.model_priorities || {};
+    renderPriorityMatrix();
+  } catch (e) { toast("Failed to load priorities: " + e.message, 'err'); }
+}
+
+function renderPriorityMatrix() {
+  const container = $("priority-matrix");
+  container.innerHTML = "";
+
+  // Authoritative set of active models from currently configured providers
+  const activeModels = new Set();
+  for (const p of currentProviders) {
+    if (Array.isArray(p.models)) {
+      for (const m of p.models) {
+        const name = typeof m === "string" ? m : (m?.id ?? m?.name ?? "");
+        if (name) activeModels.add(name);
+      }
+    }
+  }
+
+  // Build model list: only active models, derived from provider models first,
+  // then any priority keys that still map to an active model
+  const models = [];
+  for (const p of currentProviders) {
+    if (Array.isArray(p.models)) {
+      for (const m of p.models) {
+        const name = typeof m === "string" ? m : (m?.id ?? m?.name ?? "");
+        if (name && !models.includes(name)) models.push(name);
+      }
+    }
+  }
+  if (currentPriorities) {
+    for (const key of Object.keys(currentPriorities)) {
+      const name = typeof key === "string" ? key : (key?.id ?? key?.name ?? "");
+      if (name && activeModels.has(name) && !models.includes(name)) models.push(name);
+    }
+  }
+  models.sort();
+
+  if (models.length === 0) {
+    container.innerHTML = "<p class='small'>No models configured.</p>";
+    return;
+  }
+
+  for (const model of models) {
+    const group = document.createElement("div");
+    group.className = "model-group";
+    group.id = `group-${model}`;
+    const order = currentPriorities && currentPriorities[model] ? [...currentPriorities[model]] : [];
+    // Build list items for providers supporting this model
+    const supporting = currentProviders.filter(p => Array.isArray(p.models) && p.models.includes(model));
+    const ordered = order
+      .filter(pid => supporting.some(s => s.id === pid))
+      .map(pid => supporting.find(s => s.id === pid));
+    const orderedIds = new Set(ordered.map(p => p.id));
+    const rest = supporting.filter(p => !orderedIds.has(p.id)).sort((a, b) => a.id - b.id);
+    const all = [...ordered, ...rest];
+
+    const h3 = document.createElement("h3");
+    h3.textContent = model;
+    group.appendChild(h3);
+
+    const ul = document.createElement("ul");
+    ul.className = "sortable-list";
+    ul.dataset.model = model;
+    ul.setAttribute("aria-label", `Priority order for ${model}`);
+
+    for (const p of all) {
+      const li = document.createElement("li");
+      li.className = "sortable-item";
+      li.draggable = true;
+      li.dataset.providerId = String(p.id ?? '');
+      li.dataset.index = ordered.findIndex(pp => pp.id === p.id);
+      const rank = ordered.findIndex(pp => pp.id === p.id) >= 0 ? ordered.findIndex(pp => pp.id === p.id) + 1 : '+';
+      const pid = String(p.id ?? '?');
+      const baseUrl = p.base_url ?? p.baseUrl ?? '(no base_url)';
+      const maskedKey = p.api_key ?? p.masked_key ?? '***';
+      li.innerHTML = `
+        <span class="handle">&#9776;</span>
+        <div>
+          <span class="id">#${pid}</span>
+          <div class="base_url" title="${baseUrl}">${baseUrl}</div>
+        </div>
+        <span class="masked">${maskedKey}</span>
+        <span class="rank">${rank}</span>
+      `;
+      ul.appendChild(li);
+    }
+    group.appendChild(ul);
+
+    const saveBtn = document.createElement("button");
+    saveBtn.className = "btn sm secondary";
+    saveBtn.style.marginTop = "8px";
+    saveBtn.textContent = "Save Order";
+    saveBtn.onclick = () => saveModelPriority(model, ul);
+    group.appendChild(saveBtn);
+
+    container.appendChild(group);
+  }
+  setupDragDrop();
+}
+
+function setupDragDrop() {
+  document.querySelectorAll('.sortable-list').forEach(ul => {
+    let draggedItem = null;
+    ul.addEventListener('dragstart', (e) => {
+      draggedItem = e.target;
+      e.target.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', e.target.dataset.providerId);
+    });
+    ul.addEventListener('dragend', (e) => {
+      e.target.classList.remove('dragging');
+      draggedItem = null;
+    });
+    ul.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      const after = getDragAfterElement(ul, e.clientY);
+      if (after == null) ul.appendChild(draggedItem);
+      else ul.insertBefore(draggedItem, after);
+    });
+    ul.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (draggedItem && draggedItem.parentNode === ul) {
+        // already positioned by dragover
+      }
+    });
+  });
+}
+
+function getDragAfterElement(container, y) {
+  const draggableElements = [...container.querySelectorAll('.sortable-item:not(.dragging)')];
+  return draggableElements.reduce((closest, child) => {
+    const box = child.getBoundingClientRect();
+    const offset = y - box.top - box.height / 2;
+    if (offset < 0 && offset > closest.offset) return { offset, element: child };
+    return closest;
+  }, { offset: Number.NEGATIVE_INFINITY }).element;
+}
+
+async function saveModelPriority(model, ul) {
+  const items = ul.querySelectorAll('.sortable-item');
+  const order = Array.from(items).map(li => parseInt(li.dataset.providerId, 10));
+  try {
+    await fetchJson(`/api/model-priorities/${encodeURIComponent(model)}`, {
+      method: "PUT",
+      body: JSON.stringify({ order }),
+    });
+    toast(`Priority saved for ${model}`);
+    await refreshConsoleState();
+  } catch (e) { toast("Save failed: " + e.message, 'err'); }
+}
+
+// ---------- Centralized state refresh ----------
+
+async function refreshConsoleState() {
+  try {
+    const [config, models] = await Promise.all([
+      fetchJson("/api/config"),
+      fetchJson("/v1/models"),
+    ]);
+    currentProviders = config.providers.map(p => p);
+    currentPriorities = config.model_priorities || {};
+
+    // Re-render providers table
+    renderProvidersTable(currentProviders);
+    $("providers-hint").textContent = `${currentProviders.length} provider(s) configured`;
+
+    // Re-render priority matrix
+    renderPriorityMatrix();
+
+    // Re-render model selectors
+    renderModelSelect(models.data);
+
+    $("server-status").textContent = "online";
+    $("server-status").className = "tag ok";
+  } catch (e) {
+    $("server-status").textContent = "offline";
+    $("server-status").className = "tag err";
+    toast("Failed to refresh state: " + e.message, 'err');
+  }
+}
+
+// ---------- Playground ----------
+async function loadModels() {
+  try {
+    const data = await fetchJson("/v1/models");
+    renderModelSelect(data.data);
+  } catch (e) { toast("Failed to load models: " + e.message, 'err'); }
+}
+
+async function sendChat() {
+  const model = $("model-select").value;
+  const temperature = parseFloat($("temperature").value) || 0.7;
+  const maxTokensRaw = $("max_tokens").value.trim();
+  const maxTokens = maxTokensRaw ? Math.max(1, parseInt(maxTokensRaw, 10) || 1) : null;
+  const prompt = $("prompt").value.trim();
+  if (!prompt) return;
+
+  const out = $("output");
+  out.style.display = "block";
+  out.textContent = "sending&hellip;";
+  $("provider-badge").textContent = "";
+
+  try {
+    const body = { model, messages: [{ role: "user", content: prompt }], temperature };
+    if (maxTokens !== null) body.max_tokens = maxTokens;
+    const res = await fetch(`${API}/v1/chat/completions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(`HTTP ${res.status}: ${err.detail || err.error || res.statusText}`);
+    }
+    const data = await res.json();
+    const providerId = res.headers.get("x-provider-id") || data._provider_id || "?";
+    out.textContent = JSON.stringify(data, null, 2);
+    $("provider-badge").textContent = `Handled by provider id: ${providerId}`;
+    $("provider-badge").className = "status ok";
+  } catch (e) {
+    out.textContent = "ERROR: " + e.message;
+    $("provider-badge").textContent = "All providers failed";
+    $("provider-badge").className = "status err";
+  }
+}
+
+$("send-btn").addEventListener("click", sendChat);
+$("prompt").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); } });
+$("reload-btn").addEventListener("click", async () => {
+  $("reload-btn").disabled = true;
+  $("reload-btn").textContent = "reloading&hellip;";
+  try {
+    await fetchJson("/api/reload", { method: "POST" });
+    await refreshConsoleState();
+    toast("Config reloaded");
+  } catch (e) { toast("Reload failed: " + e.message, 'err'); } finally {
+    $("reload-btn").disabled = false;
+    $("reload-btn").textContent = "Reload Config";
+  }
+});
+
+refreshConsoleState();
+</script>
+</body>
+</html>
